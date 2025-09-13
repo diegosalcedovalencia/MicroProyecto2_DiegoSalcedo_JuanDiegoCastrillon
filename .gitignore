@@ -1,0 +1,6 @@
+# Exclude README files
+README
+README.*
+
+# Exclude all .md files
+*.md

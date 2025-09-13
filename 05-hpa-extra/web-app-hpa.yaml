@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app-hpa
+  labels:
+    app: web-app-hpa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-app-hpa
+  template:
+    metadata:
+      labels:
+        app: web-app-hpa
+    spec:
+      containers:
+      - name: web-server
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        # Agregar script que genere carga de CPU
+        command: ["/bin/sh"]
+        args:
+        - -c
+        - |
+          echo "Starting web server with CPU load generation..."
+          nginx &
+          while true; do
+            # Simular procesamiento intensivo de CPU
+            dd if=/dev/zero of=/dev/null bs=1024 count=2048 2>/dev/null
+            sleep 3
+          done
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-app-hpa-service
+  labels:
+    app: web-app-hpa
+spec:
+  selector:
+    app: web-app-hpa
+  ports:
+  - port: 80
+    targetPort: 80
+    name: http
+  type: NodePort
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web-app-hpa
+  minReplicas: 1
+  maxReplicas: 8
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 30
+      - type: Pods
+        value: 2
+        periodSeconds: 30
+      selectPolicy: Max
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+      - type: Percent
+        value: 25
+        periodSeconds: 60
